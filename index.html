@@ -4,97 +4,340 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>GameEdge</title>
-  <meta name="description" content="GameEdge online front door: sports, markets, predictions, evidence and calculations." />
+  <meta name="description" content="GameEdge: live scores, odds, model picks, a graded prediction ledger and a research chat." />
   <style>
-    :root { color-scheme: light; }
-    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f7f7f5; color: #161616; }
-    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 56px; }
-    h1 { font-size: 40px; margin: 0 0 8px; letter-spacing: 0; }
-    h2 { font-size: 20px; margin: 28px 0 8px; }
-    p, li { font-size: 16px; line-height: 1.55; }
-    .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-top: 20px; }
-    .button { display: inline-block; background: #111; color: #fff; text-decoration: none; padding: 13px 18px; border-radius: 6px; font-weight: 700; margin-top: 10px; }
-    .muted { color: #555; }
-    code { background: #eee; padding: 2px 5px; border-radius: 4px; }
-    .hidden { display: none; }
+    :root { color-scheme: light; --line: #ddd; --ink: #161616; --muted: #5a5a5a; --good: #106b2a; --bad: #9b1c1c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f7f7f5; color: var(--ink); }
+    .hidden { display: none !important; }
+    header { background: #111; color: #fff; padding: 14px 16px 0; position: sticky; top: 0; z-index: 5; }
+    header .row { max-width: 900px; margin: 0 auto; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    header h1 { font-size: 24px; margin: 0; }
+    header .stamp { font-size: 13px; color: #bbb; flex: 1; }
+    nav { max-width: 900px; margin: 10px auto 0; display: flex; gap: 2px; overflow-x: auto; }
+    nav button { background: none; border: 0; color: #bbb; padding: 10px 12px; font-size: 15px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+    nav button.on { color: #fff; border-bottom-color: #fff; font-weight: 700; }
+    main { max-width: 900px; margin: 0 auto; padding: 16px 16px 56px; }
+    section.tab { display: none; } section.tab.on { display: block; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin: 0 0 12px; }
+    h2 { font-size: 18px; margin: 4px 0 10px; }
+    p, li { font-size: 15px; line-height: 1.5; }
+    .muted { color: var(--muted); font-size: 14px; }
+    .btn { background: #111; color: #fff; border: 0; padding: 10px 14px; border-radius: 6px; font-weight: 700; cursor: pointer; font-size: 14px; }
+    .btn.light { background: #fff; color: #111; border: 1px solid #111; }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip { border: 1px solid #bbb; background: #fff; border-radius: 16px; padding: 5px 11px; font-size: 13px; cursor: pointer; }
+    .chip.on { background: #111; color: #fff; border-color: #111; }
+    .game { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .game .teams { font-weight: 700; }
+    .game .score { font-weight: 700; text-align: right; }
+    .tag { display: inline-block; font-size: 12px; padding: 2px 7px; border-radius: 10px; background: #eee; margin-right: 6px; text-transform: uppercase; }
+    .tag.live { background: #b91c1c; color: #fff; }
+    .tag.pick { background: #106b2a; color: #fff; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .stat { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; font-size: 13px; color: var(--muted); }
+    .stat b { display: block; font-size: 22px; margin-top: 4px; color: var(--ink); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
+    .win { color: var(--good); font-weight: 700; } .loss { color: var(--bad); font-weight: 700; }
+    label { display: block; font-size: 14px; font-weight: 700; margin: 10px 0 4px; }
+    input, textarea, select { width: 100%; font: inherit; font-size: 15px; padding: 9px; border: 1px solid #bbb; border-radius: 6px; background: #fff; }
+    textarea { min-height: 90px; resize: vertical; }
+    .msgs { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+    .msg { padding: 10px 12px; border-radius: 8px; white-space: pre-wrap; line-height: 1.45; font-size: 15px; }
+    .msg.user { background: #111; color: #fff; align-self: flex-end; max-width: 85%; }
+    .msg.assistant { background: #fff; border: 1px solid var(--line); align-self: flex-start; max-width: 95%; }
+    ul.plain { padding-left: 18px; margin: 6px 0; }
   </style>
 </head>
 <body>
+  <header>
+    <div class="row">
+      <h1>GameEdge</h1>
+      <span class="stamp" id="stamp">Loading...</span>
+      <button class="btn light" id="refreshBtn" type="button" style="padding:6px 10px">Refresh now</button>
+    </div>
+    <nav id="nav">
+      <button data-tab="feed" class="on" type="button">Feed</button>
+      <button data-tab="scores" type="button">Scores</button>
+      <button data-tab="picks" type="button">Picks</button>
+      <button data-tab="ledger" type="button">Ledger</button>
+      <button data-tab="chat" type="button">Chat</button>
+      <button data-tab="settings" type="button">Settings</button>
+    </nav>
+  </header>
   <main>
-    <h1>GameEdge</h1>
-    <p class="muted">Sports, markets, predictions, evidence and calculations.</p>
-
-    <section id="ready" class="card hidden">
-      <h2>Open the live app</h2>
-      <p>This GitHub page is the online front door. The live GameEdge app keeps the hourly feed, scoreboard, markets, prediction ledger, chats and settings.</p>
-      <a id="openApp" class="button" href="#" rel="noopener">Open GameEdge</a>
+    <section class="tab on" id="tab-feed">
+      <div class="card"><h2>This hour</h2><p id="feedSummary" class="muted">Loading the feed...</p></div>
+      <div id="feedItems"></div>
+      <div class="card"><h2>How the picks are made</h2><p id="feedAudit" class="muted"></p><p id="feedSource" class="muted"></p></div>
+      <div class="card hidden" id="gapsCard"><h2>Gaps this run</h2><ul class="plain muted" id="feedGaps"></ul></div>
     </section>
 
-    <section id="setup" class="card">
-      <h2>One setup step left</h2>
-      <p>Paste the live GameEdge link into <code>config.js</code>, commit the change, and this page becomes your online entrance.</p>
-      <ol>
-        <li>Open GameEdge and use the Share control on the app page to get its link.</li>
-        <li>In this repo, open <code>config.js</code>.</li>
-        <li>Paste the link between the quotes after <code>window.GAMEEDGE_APP_URL =</code>.</li>
-        <li>Commit to <code>main</code>. GitHub Pages redeploys automatically.</li>
-      </ol>
-      <p class="muted">Do not paste passwords, API keys or tokens into this repo.</p>
+    <section class="tab" id="tab-scores">
+      <div class="filters" id="leagueFilters"></div>
+      <div id="scoreList"></div>
     </section>
 
-    <section id="cloud" class="card hidden">
-      <h2>Latest from the GameEdge backend</h2>
-      <p id="cloudStatus" class="muted">Checking the Cloudflare backend...</p>
-      <p id="feedSummary"></p>
-      <ul id="predList"></ul>
+    <section class="tab" id="tab-picks">
+      <p class="muted">Model picks are locked when first made. "No bet" means the edge was too small or there was no independent projection.</p>
+      <div class="filters" id="pickFilters"></div>
+      <div id="pickList"></div>
     </section>
 
-    <section class="card">
-      <h2>What lives where</h2>
-      <ul>
-        <li><strong>GitHub:</strong> this online front door, docs, schemas and future source code.</li>
-        <li><strong>Live GameEdge app:</strong> hourly researched feed, scoreboard, markets, prediction ledger, chats and settings.</li>
-        <li><strong>Cloudflare backend:</strong> a Worker API with a D1 database for the feed and prediction ledger, so the saved data can live outside the app. Source is in <code>cloudflare/</code>.</li>
-      </ul>
+    <section class="tab" id="tab-ledger">
+      <div class="stats" id="ledgerStats"></div>
+      <div class="card" style="margin-top:12px"><h2>Calibration</h2><p class="muted">How often the home team actually won, grouped by the model's home win chance.</p><table id="calTable"></table></div>
+      <div class="card"><h2>Recently graded</h2><table id="recentTable"></table></div>
+    </section>
+
+    <section class="tab" id="tab-chat">
+      <div class="card" id="chatLocked">
+        <h2>Chat needs your access key</h2>
+        <p class="muted">Add your access key in Settings to turn chat on. It stays on this device only.</p>
+      </div>
+      <div id="chatBox" class="hidden">
+        <div class="msgs" id="msgs"></div>
+        <div class="card">
+          <label for="chatInput">Ask about tonight's games, or paste a messy slip or notes</label>
+          <textarea id="chatInput" placeholder="Example: is there any edge on the Knicks tonight?"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn" id="sendBtn" type="button">Send</button>
+            <button class="btn light" id="newChatBtn" type="button">New chat</button>
+          </div>
+          <p class="muted" id="chatStatus"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-settings">
+      <div class="card">
+        <h2>Access key</h2>
+        <p class="muted">This is the WRITE_TOKEN value you set on the gameedge-api Worker in Cloudflare. It is saved only in this browser and sent only to your GameEdge backend.</p>
+        <label for="keyInput">Access key</label>
+        <input id="keyInput" type="password" autocomplete="off" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn" id="saveKeyBtn" type="button">Save on this device</button>
+          <button class="btn light" id="clearKeyBtn" type="button">Remove</button>
+        </div>
+        <p class="muted" id="keyStatus"></p>
+      </div>
+      <div class="card">
+        <h2>Betting preferences</h2>
+        <p class="muted">Chat uses these when it answers. Saved to your backend.</p>
+        <label for="bankroll">Bankroll ($)</label><input id="bankroll" inputmode="decimal" />
+        <label for="unit">Unit size ($)</label><input id="unit" inputmode="decimal" />
+        <label for="risk">Risk level</label>
+        <select id="risk"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select>
+        <label for="leagues">Leagues you care about</label><input id="leagues" placeholder="nba, nfl, ncaab" />
+        <label for="donots">Do-nots</label><textarea id="donots" placeholder="Example: no parlays, no player props"></textarea>
+        <button class="btn" id="savePrefsBtn" type="button" style="margin-top:10px">Save preferences</button>
+        <p class="muted" id="prefsStatus"></p>
+      </div>
+      <div class="card">
+        <h2>Backend</h2>
+        <p class="muted" id="healthLine">Checking...</p>
+      </div>
     </section>
   </main>
-  <script src="config.js?v=2"></script>
-  <script>
-    (function () {
-      var url = (window.GAMEEDGE_APP_URL || "").trim();
-      if (url) {
-        document.getElementById("ready").classList.remove("hidden");
-        document.getElementById("setup").classList.add("hidden");
-        document.getElementById("openApp").href = url;
-      }
 
-      var api = (window.GAMEEDGE_API_URL || "").trim().replace(/\/+$/, "");
-      if (!api) return;
-      var box = document.getElementById("cloud");
-      var status = document.getElementById("cloudStatus");
-      box.classList.remove("hidden");
-      function getJSON(path) {
-        return fetch(api + path).then(function (r) { return r.status === 404 ? null : r.json(); });
-      }
-      Promise.all([getJSON("/api/feed"), getJSON("/api/predictions?limit=10")]).then(function (res) {
-        var feed = res[0], preds = (res[1] && res[1].predictions) || [];
-        if (!feed && !preds.length) {
-          status.textContent = "Connected to Cloudflare. No feed or predictions saved there yet.";
-          return;
-        }
-        status.textContent = feed ? "Feed updated " + (feed.updatedLabel || feed.updatedAt) : "No feed saved yet.";
-        if (feed && feed.summary) document.getElementById("feedSummary").textContent = feed.summary;
-        var list = document.getElementById("predList");
-        preds.forEach(function (p) {
-          var li = document.createElement("li");
-          var prob = typeof p.modelProb === "number" ? " (" + Math.round(p.modelProb * 100) + "%)" : "";
-          li.textContent = (p.event || p.id) + ": " + (p.pick || "no pick") + prob + (p.status ? " - " + p.status : "");
-          list.appendChild(li);
-        });
-      }).catch(function () {
-        status.textContent = "Could not reach the Cloudflare backend right now.";
+  <script src="config.js?v=3"></script>
+  <script>
+  (function () {
+    var API = (window.GAMEEDGE_API_URL || "").trim().replace(/\/+$/, "");
+    var KEY_STORE = "gameedge.key", CHAT_STORE = "gameedge.chat";
+    var state = { feed: null, preds: [], ledger: null, league: "all", pickFilter: "bets" };
+    var $ = function (id) { return document.getElementById(id); };
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+    function clear(n) { while (n.firstChild) n.removeChild(n.firstChild); }
+    function pct(x) { return x == null ? "n/a" : Math.round(x * 1000) / 10 + "%"; }
+    function key() { return localStorage.getItem(KEY_STORE) || ""; }
+    function api(path, opts) {
+      opts = opts || {};
+      var headers = { "Content-Type": "application/json" };
+      if (opts.auth && key()) headers.Authorization = "Bearer " + key();
+      return fetch(API + path, { method: opts.method || "GET", headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
+    }
+
+    // tabs
+    $("nav").addEventListener("click", function (e) {
+      var t = e.target.getAttribute("data-tab"); if (!t) return;
+      [].forEach.call(document.querySelectorAll("nav button"), function (b) { b.classList.toggle("on", b === e.target); });
+      [].forEach.call(document.querySelectorAll("section.tab"), function (s) { s.classList.toggle("on", s.id === "tab-" + t); });
+    });
+
+    // feed
+    function renderFeed() {
+      var f = state.feed;
+      if (!f) { $("feedSummary").textContent = "No feed yet. The backend fills it every hour at 7 minutes past."; $("stamp").textContent = "No data yet"; renderScores(); return; }
+      $("stamp").textContent = "Updated " + (f.updatedLabel || f.updatedAt);
+      $("feedSummary").textContent = f.summary || "";
+      $("feedAudit").textContent = f.modelAudit || "";
+      $("feedSource").textContent = f.sourceQuality || "";
+      var box = $("feedItems"); clear(box);
+      (f.items || []).forEach(function (it) {
+        var c = el("div", "card");
+        c.appendChild(el("span", "tag pick", it.category || "Pick"));
+        c.appendChild(el("strong", null, it.title || ""));
+        c.appendChild(el("p", "muted", (it.detail || "") + (it.source ? " (" + it.source + ")" : "")));
+        box.appendChild(c);
       });
-    })();
+      if (!(f.items || []).length) box.appendChild(el("div", "card muted", "No upcoming game clears the edge bar right now."));
+      var gaps = f.gaps || [];
+      $("gapsCard").classList.toggle("hidden", !gaps.length);
+      var ul = $("feedGaps"); clear(ul); gaps.slice(0, 20).forEach(function (g) { ul.appendChild(el("li", null, g)); });
+      renderScores();
+    }
+
+    function filters(box, values, current, onPick) {
+      clear(box);
+      values.forEach(function (v) {
+        var b = el("button", "chip" + (v[0] === current ? " on" : ""), v[1]); b.type = "button";
+        b.addEventListener("click", function () { onPick(v[0]); });
+        box.appendChild(b);
+      });
+    }
+
+    function renderScores() {
+      var games = (state.feed && state.feed.games) || [];
+      var leagues = Array.from(new Set(games.map(function (g) { return g.league; })));
+      filters($("leagueFilters"), [["all", "All"]].concat(leagues.map(function (l) { return [l, l.toUpperCase()]; })), state.league, function (v) { state.league = v; renderScores(); });
+      var list = $("scoreList"); clear(list);
+      var order = { "in": 0, "pre": 1, "post": 2 };
+      games.filter(function (g) { return state.league === "all" || g.league === state.league; })
+        .sort(function (a, b) { return ((order[a.status] || 0) - (order[b.status] || 0)) || a.start.localeCompare(b.start); })
+        .forEach(function (g) {
+          var c = el("div", "card game");
+          var left = el("div");
+          left.appendChild(el("span", "tag" + (g.status === "in" ? " live" : ""), g.status === "in" ? "Live" : g.league));
+          left.appendChild(el("span", "teams", (g.away.name || g.away.abbr) + " at " + (g.home.name || g.home.abbr)));
+          c.appendChild(left);
+          c.appendChild(el("div", "score", g.scoreLabel || ""));
+          c.appendChild(el("div", "muted", (g.status === "pre" ? g.startLabel : g.statusLabel) + (g.oddsLabel ? " · " + g.oddsLabel : "")));
+          var p = g.prediction;
+          c.appendChild(el("div", "muted", p ? (p.pick === "No bet" ? "No bet" : "Pick: " + p.pick) : ""));
+          list.appendChild(c);
+        });
+      if (!list.firstChild) list.appendChild(el("div", "card muted", "No games in this window."));
+    }
+
+    function renderPicks() {
+      filters($("pickFilters"), [["bets", "Bets only"], ["pending", "All open"], ["graded", "Graded"]], state.pickFilter, function (v) { state.pickFilter = v; renderPicks(); });
+      var list = $("pickList"); clear(list);
+      state.preds.filter(function (p) {
+        if (state.pickFilter === "bets") return p.pick !== "No bet" && p.status === "pending";
+        if (state.pickFilter === "pending") return p.status === "pending";
+        return p.status === "graded" || p.status === "push";
+      }).forEach(function (p) {
+        var c = el("div", "card");
+        c.appendChild(el("span", "tag" + (p.pick !== "No bet" ? " pick" : ""), p.league || ""));
+        c.appendChild(el("strong", null, (p.event || "") + ": " + (p.pick || "")));
+        var line = "Model home win " + pct(p.modelProbHome) + " vs market " + pct(p.marketProbHome);
+        if (p.espnProbHome != null) line += ", ESPN " + pct(p.espnProbHome);
+        if (p.price != null) line += ". Price " + (p.price > 0 ? "+" : "") + p.price + ", edge " + pct(p.edge);
+        c.appendChild(el("p", "muted", line + "."));
+        if (p.result) c.appendChild(el("p", p.result, p.result.toUpperCase() + " " + (p.finalScore || "") + (p.units != null ? " (" + p.units + "u)" : "")));
+        else if (p.finalScore) c.appendChild(el("p", "muted", "Final: " + p.finalScore));
+        var ul = el("ul", "plain muted"); (p.evidence || []).forEach(function (x) { ul.appendChild(el("li", null, x)); }); c.appendChild(ul);
+        list.appendChild(c);
+      });
+      if (!list.firstChild) list.appendChild(el("div", "card muted", "Nothing here yet."));
+    }
+
+    function renderLedger() {
+      var l = state.ledger || {};
+      var box = $("ledgerStats"); clear(box);
+      [["Graded games", l.graded || 0], ["Model Brier", l.brier == null ? "n/a" : l.brier], ["Market Brier", l.marketBrier == null ? "n/a" : l.marketBrier],
+       ["Bets W-L", (l.wins || 0) + "-" + (l.losses || 0)], ["Units", l.units == null ? 0 : l.units], ["Avg CLV", l.avgClv == null ? "n/a" : pct(l.avgClv)]]
+        .forEach(function (s) { var d = el("div", "stat", s[0]); d.appendChild(el("b", null, String(s[1]))); box.appendChild(d); });
+      var cal = $("calTable"); clear(cal);
+      var hr = el("tr"); ["Model range", "Games", "Predicted", "Actual"].forEach(function (h) { hr.appendChild(el("th", null, h)); }); cal.appendChild(hr);
+      (l.calibration || []).forEach(function (b) { var tr = el("tr"); [b.bin, b.n, pct(b.predicted), pct(b.actual)].forEach(function (v) { tr.appendChild(el("td", null, String(v))); }); cal.appendChild(tr); });
+      var rt = $("recentTable"); clear(rt);
+      var h2 = el("tr"); ["Game", "Pick", "Final", "Result"].forEach(function (h) { h2.appendChild(el("th", null, h)); }); rt.appendChild(h2);
+      (l.recent || []).forEach(function (p) {
+        var tr = el("tr"); tr.appendChild(el("td", null, p.event)); tr.appendChild(el("td", null, p.pick)); tr.appendChild(el("td", null, p.finalScore || ""));
+        tr.appendChild(el("td", p.result || "muted", p.result ? p.result + (p.units != null ? " (" + p.units + "u)" : "") : "no bet")); rt.appendChild(tr);
+      });
+      if (!l.graded) { var tr = el("tr"); var td = el("td", "muted", "No graded games yet. Games are graded on the first hourly run after they finish."); td.colSpan = 4; tr.appendChild(td); rt.appendChild(tr); }
+    }
+
+    function loadAll() {
+      if (!API) { $("stamp").textContent = "No backend address in config.js"; return Promise.resolve(); }
+      return Promise.all([api("/api/feed"), api("/api/predictions?limit=200"), api("/api/ledger")]).then(function (r) {
+        state.feed = r[0]._status === 200 ? r[0] : null;
+        state.preds = r[1].predictions || [];
+        state.ledger = r[2];
+        renderFeed(); renderPicks(); renderLedger();
+      }).catch(function () { $("stamp").textContent = "Could not reach the GameEdge backend"; });
+    }
+
+    $("refreshBtn").addEventListener("click", function () {
+      var b = $("refreshBtn"); b.disabled = true; b.textContent = "Refreshing...";
+      api("/api/refresh", { method: "POST" }).then(function (r) {
+        b.textContent = r.skipped ? "Already fresh" : (r.ok ? "Done" : "Failed");
+        return loadAll();
+      }).catch(function () { b.textContent = "Failed"; })
+        .then(function () { setTimeout(function () { b.disabled = false; b.textContent = "Refresh now"; }, 4000); });
+    });
+
+    // settings + health
+    function health() {
+      api("/api/health").then(function (h) {
+        $("healthLine").textContent = "Backend is up. Last refresh: " + (h.last_refresh || "never") + ". Saved predictions: " + (h.predictions || 0) +
+          ". Private features: " + h.private + ". Chat model: " + h.chat + ".";
+        if (h.private === "off") $("keyStatus").textContent = "The backend has no WRITE_TOKEN yet, so chat and saved preferences stay off until you set one in Cloudflare.";
+      }).catch(function () { $("healthLine").textContent = "Could not reach the backend."; });
+    }
+    function chatReady() { var on = !!key(); $("chatLocked").classList.toggle("hidden", on); $("chatBox").classList.toggle("hidden", !on); }
+    var PREF_IDS = ["bankroll", "unit", "risk", "leagues", "donots"];
+    function fillPrefs(p) { PREF_IDS.forEach(function (id) { if (p[id] != null) $(id).value = p[id]; }); }
+    $("saveKeyBtn").addEventListener("click", function () {
+      var v = $("keyInput").value.trim(); if (!v) return;
+      localStorage.setItem(KEY_STORE, v); $("keyInput").value = "";
+      api("/api/settings/main", { auth: true }).then(function (r) {
+        $("keyStatus").textContent = r._status === 401 ? "Saved, but the backend says this key is wrong." : r._status === 503 ? "Saved, but the backend has no WRITE_TOKEN set yet." : "Saved. Chat and preferences are on.";
+        if (r._status === 200) fillPrefs(r);
+      });
+      chatReady();
+    });
+    $("clearKeyBtn").addEventListener("click", function () { localStorage.removeItem(KEY_STORE); $("keyStatus").textContent = "Removed from this device."; chatReady(); });
+    $("savePrefsBtn").addEventListener("click", function () {
+      if (!key()) { $("prefsStatus").textContent = "Add your access key first."; return; }
+      var body = {}; PREF_IDS.forEach(function (id) { body[id] = $(id).value.trim(); });
+      api("/api/settings/main", { method: "POST", auth: true, body: body }).then(function (r) {
+        $("prefsStatus").textContent = r.saved ? "Saved." : (r.error || "Could not save.");
+      });
+    });
+
+    // chat
+    var chat;
+    try { chat = JSON.parse(localStorage.getItem(CHAT_STORE) || "null"); } catch (e) { chat = null; }
+    if (!chat || !Array.isArray(chat.messages)) chat = { id: "c" + Date.now(), messages: [] };
+    function renderChat() {
+      var box = $("msgs"); clear(box);
+      chat.messages.forEach(function (m) { box.appendChild(el("div", "msg " + (m.role === "user" ? "user" : "assistant"), m.content)); });
+      localStorage.setItem(CHAT_STORE, JSON.stringify(chat));
+    }
+    $("sendBtn").addEventListener("click", function () {
+      var t = $("chatInput").value.trim(); if (!t) return;
+      chat.messages.push({ role: "user", content: t }); $("chatInput").value = ""; renderChat();
+      $("sendBtn").disabled = true; $("chatStatus").textContent = "Thinking...";
+      api("/api/chat", { method: "POST", auth: true, body: { chatId: chat.id, messages: chat.messages } }).then(function (r) {
+        if (r.answer) { chat.messages.push({ role: "assistant", content: r.answer }); $("chatStatus").textContent = ""; }
+        else $("chatStatus").textContent = r.error || "No answer came back.";
+        renderChat();
+      }).catch(function () { $("chatStatus").textContent = "Could not reach the backend."; })
+        .then(function () { $("sendBtn").disabled = false; });
+    });
+    $("newChatBtn").addEventListener("click", function () { chat = { id: "c" + Date.now(), messages: [] }; renderChat(); });
+
+    chatReady(); renderChat(); health(); loadAll();
+    if (key()) api("/api/settings/main", { auth: true }).then(function (r) { if (r._status === 200) fillPrefs(r); });
+    setInterval(loadAll, 5 * 60 * 1000);
+  })();
   </script>
 </body>
 </html>

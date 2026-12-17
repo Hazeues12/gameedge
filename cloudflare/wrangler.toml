@@ -10,3 +10,11 @@ database_id = "23dc253d-265f-4779-a01b-9372a50aada1"
 
 # WRITE_TOKEN is a secret. Set it in the Cloudflare dashboard (Worker > Settings > Variables and Secrets)
 # or with: npx wrangler secret put WRITE_TOKEN. Never commit it.
+
+# Workers AI powers the chat.
+[ai]
+binding = "AI"
+
+# Hourly refresh: scores, odds, picks and grading.
+[triggers]
+crons = ["7 * * * *"]

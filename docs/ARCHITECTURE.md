@@ -1,24 +1,19 @@
 # GameEdge architecture
 
-## Current setup
+## Current setup (standalone)
 
-- Live GameEdge app: scoreboard, live feed, markets, predictions, chat, messy intake, settings, memory and prediction ledger.
-- Hourly research task: researches games and markets, saves the newest feed, saves predictions, grades earlier predictions when final, and reads saved data back to verify.
-- GitHub repo: online front door, documentation, schemas and future source code home.
-- GitHub Pages: static hosting for the front door.
+- **Site:** `index.html` on GitHub Pages. Tabs for Feed, Scores, Picks, Ledger, Chat and Settings. It reads the backend address from `config.js`.
+- **Backend:** Cloudflare Worker `gameedge-api` with D1 (`feed`, `predictions`, `settings`, `chats`, `meta`) and Workers AI.
+- **Hourly job (cron :07):** pulls ESPN scoreboards and odds for yesterday, today and tomorrow, adds ESPN matchup projections and injuries for NFL, NBA and college games, makes locked predictions, tracks closing lines, grades finished games, saves the feed and a precomputed ledger summary.
+- **Chat:** Workers AI (Llama 4 Scout), grounded only on the saved feed, ledger and settings. Behind the `WRITE_TOKEN` access key.
 
-## Why GitHub Pages alone is not the whole app
+## Known gaps
 
-GitHub Pages publishes static HTML, CSS and JavaScript. It does not provide the live database or server jobs GameEdge needs for hourly feed updates, saved chats, settings, memory and prediction grading.
-
-## Full migration path
-
-1. Rebuild or export the front end as a normal web app source repo in GitHub.
-2. Add a backend API, for example Cloudflare Workers.
-3. Store feed, predictions, chats, settings and memory in a database such as Cloudflare D1, with KV only for simple key-value data.
-4. Move the hourly research job to a scheduled worker or scheduled automation that writes to the backend and verifies the write.
-5. Keep secrets in provider secret storage or GitHub Actions secrets.
-6. Deploy the front end from GitHub to GitHub Pages or Cloudflare Pages, pointed at the backend API.
+- Odds come from the one book ESPN lists, not a best-price search across books.
+- NHL, MLB and soccer get scores and odds but no picks, because there is no independent projection for them.
+- No prediction-market (Kalshi) prices yet.
+- ESPN's endpoints are public but unofficial and can change without notice.
+- D1 reads share the account's free daily cap with other workers.
 
 ## Prediction quality rules
 
