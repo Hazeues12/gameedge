@@ -343,14 +343,17 @@ async function chat(env, b, saveAllowed) {
     env.DB.prepare("SELECT data FROM feed WHERE id='ledger'").first().then(r => r ? JSON.parse(r.data) : {}),
   ]);
   const feed = f ? JSON.parse(f.data) : null;
+  const all = feed?.games || [];
+  const isPick = (g) => g.prediction?.pick && g.prediction.pick !== "No bet";
   const ctx = {
     updated: feed?.updatedLabel || "never",
-    games: (feed?.games || []).slice(0, 60).map(g => ({ league: g.league, game: `${g.away.abbr} at ${g.home.abbr}`, start: g.startLabel, status: g.statusLabel, score: g.scoreLabel, odds: g.oddsLabel, pick: g.prediction?.pick, modelHome: g.prediction?.modelProbHome, marketHome: g.prediction?.marketProbHome })),
+    bets: all.filter(isPick).map(g => ({ league: g.league, game: `${g.away.abbr} at ${g.home.abbr}`, start: g.startLabel, pick: g.prediction.pick, edgePoints: g.prediction.edge != null ? Math.round(g.prediction.edge * 1000) / 10 : null, odds: g.oddsLabel, status: g.statusLabel })),
+    games: [...all.filter(isPick), ...all.filter(g => !isPick(g))].slice(0, 60).map(g => ({ league: g.league, game: `${g.away.abbr} at ${g.home.abbr}`, start: g.startLabel, status: g.statusLabel, score: g.scoreLabel, odds: g.oddsLabel, pick: g.prediction?.pick, modelHome: g.prediction?.modelProbHome, marketHome: g.prediction?.marketProbHome })),
     ledger: { graded: l.graded, brier: l.brier, marketBrier: l.marketBrier, record: `${l.wins}-${l.losses}`, units: l.units, avgClv: l.avgClv },
     settings: cleanSettings(b.settings) || (s ? JSON.parse(s.data) : {}),
   };
   const system = `You are GameEdge, a plain-text sports and betting-markets research assistant.
-Rules: Use only the DATA below and what the user tells you. Never invent scores, prices, injuries, odds or closing lines; if something is not in DATA, say you don't have it.
+Rules: Use only the DATA below and what the user tells you. DATA.bets is the complete list of the model's current picks; every other game is "no bet". Quote numbers from DATA as given and do not recompute probabilities. Never invent scores, prices, injuries, odds or closing lines; if something is not in DATA, say you don't have it.
 Shrink opinions toward the market, give probability ranges, and say "no bet" when the edge is small. Respect the user's settings (bankroll, unit, risk, do-nots).
 If the user pastes messy text (lines, slips, notes), pull out the games, sides, prices and stakes into a clean list and check them against DATA.
 Keep answers short and plain. This is research, not a guarantee.
