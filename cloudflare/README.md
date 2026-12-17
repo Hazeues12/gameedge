@@ -12,9 +12,9 @@ Live at https://gameedge-api.earland12.workers.dev. GameEdge runs entirely here 
 Public:
 - `GET /api/health`, `GET /api/feed`, `GET /api/predictions?limit=50&status=pending|graded`, `GET /api/ledger`
 - `POST /api/refresh` runs the job now (at most once every 10 minutes).
+- `POST /api/chat` with `{ messages: [{ role, content }], settings }`. Answers only from the saved feed, ledger and the settings sent. Without the access key it only accepts the GameEdge site's Origin and is capped at 15 per visitor (hashed IP) per hour and 60 per day overall; counters live in `meta` and old ones are cleared by the hourly job. With the key there are no caps and `chatId` saves the chat.
 
 Private (`Authorization: Bearer <WRITE_TOKEN>`):
-- `POST /api/chat` with `{ chatId, messages: [{ role, content }] }`. Answers only from the saved feed, ledger and your settings.
 - `GET/POST /api/settings/<id>` (the site uses `main`), `GET/POST /api/chats/<id>`
 - `POST /api/feed`, `POST /api/predictions` for manual overrides.
 

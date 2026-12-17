@@ -5,9 +5,12 @@
 //    (shrunk toward the market), and grades finished games.
 //  - Public reads: /api/health, /api/feed, /api/predictions, /api/ledger
 //  - POST /api/refresh (public, at most once per 10 minutes)
-//  - Private (Authorization: Bearer <WRITE_TOKEN>): /api/chat, /api/settings/<id>, /api/chats/<id>,
-//    POST /api/feed, POST /api/predictions (manual overrides).
-// WRITE_TOKEN is a Worker secret you set in the Cloudflare dashboard. Without it, private routes are off.
+//  - POST /api/chat (no key needed): only from the GameEdge site, capped per visitor per hour
+//    and per day so Workers AI stays inside the free allowance. Settings come with each request
+//    from the browser. Chats are not saved on the server unless the access key is sent.
+//  - Private (Authorization: Bearer <WRITE_TOKEN>): /api/settings/<id>, /api/chats/<id>,
+//    POST /api/feed, POST /api/predictions (manual overrides). The key also lifts the chat caps.
+// WRITE_TOKEN is an optional Worker secret. Without it, only the private routes are off.
 
 const ALLOWED_ORIGINS = ["https://hazeues12.github.io"];
 const PRED_ID = /^\d{4}-\d{2}-\d{2}-[a-z0-9-]+$/i;
@@ -25,6 +28,8 @@ const SHRINK = 0.35;        // how far the model moves from the market toward ES
 const MIN_EDGE = 0.03;      // no bet below a 3-point edge
 const SUMMARY_CAP = 18;     // ESPN summary fetches per run (free plan allows 50 subrequests)
 const REFRESH_GAP_MS = 10 * 60 * 1000;
+const CHAT_PER_HOUR = 15;   // per visitor (hashed IP), without the access key
+const CHAT_PER_DAY = 60;    // whole site, without the access key (~130 AI neurons each; free allowance is 10,000/day)
 
 // ---------- helpers ----------
 function cors(req) {
@@ -274,6 +279,7 @@ async function refresh(env) {
     env.DB.prepare("INSERT INTO feed (id, updated_at, data) VALUES ('latest', ?1, ?2) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, data=excluded.data").bind(nowIso, JSON.stringify(feed)),
     env.DB.prepare("INSERT INTO feed (id, updated_at, data) VALUES ('ledger', ?1, ?2) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at, data=excluded.data").bind(nowIso, JSON.stringify({ updatedAt: nowIso, ...led })),
     env.DB.prepare("INSERT INTO meta (key, value) VALUES ('last_refresh', ?1) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(nowIso),
+    env.DB.prepare("DELETE FROM meta WHERE key LIKE 'rl:%' AND substr(key, 4, 10) < ?1").bind(nowIso.slice(0, 10)), // old chat-limit counters
   ]);
   await purge();
   return { ok: true, updatedAt: nowIso, games: feedGames.length, created, graded, summaries, gaps: gaps.length };
@@ -305,7 +311,28 @@ async function ledger(env) {
 }
 
 // ---------- chat ----------
-async function chat(env, b) {
+function cleanSettings(x) {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  const out = {};
+  for (const k of ["bankroll", "unit", "risk", "leagues", "donots"]) if (x[k] != null) out[k] = String(x[k]).slice(0, 300);
+  return out;
+}
+async function chatAllowed(req, env) {
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("gameedge:" + ip));
+  const tag = [...new Uint8Array(h)].slice(0, 8).map(b => b.toString(16).padStart(2, "0")).join("");
+  const iso = new Date().toISOString(); const day = iso.slice(0, 10); const hour = iso.slice(0, 13);
+  const up = "INSERT INTO meta (key, value) VALUES (?1, '1') ON CONFLICT(key) DO UPDATE SET value = CAST(value AS INTEGER) + 1 RETURNING value";
+  const [d, i] = await env.DB.batch([
+    env.DB.prepare(up).bind(`rl:${day}:day`),
+    env.DB.prepare(up).bind(`rl:${day}:${hour.slice(11)}:${tag}`),
+  ]);
+  const dayN = Number(d.results[0].value), ipN = Number(i.results[0].value);
+  if (ipN > CHAT_PER_HOUR) return `You've hit ${CHAT_PER_HOUR} chats this hour. Try again next hour.`;
+  if (dayN > CHAT_PER_DAY) return `GameEdge chat hit its ${CHAT_PER_DAY}-chat daily limit. It resets at 7 PM ET.`;
+  return null;
+}
+async function chat(env, b, saveAllowed) {
   if (!env.AI) throw new Error("Workers AI is not bound");
   const msgs = (b.messages || []).filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string").slice(-12)
     .map(m => ({ role: m.role, content: m.content.slice(0, 6000) }));
@@ -320,7 +347,7 @@ async function chat(env, b) {
     updated: feed?.updatedLabel || "never",
     games: (feed?.games || []).slice(0, 60).map(g => ({ league: g.league, game: `${g.away.abbr} at ${g.home.abbr}`, start: g.startLabel, status: g.statusLabel, score: g.scoreLabel, odds: g.oddsLabel, pick: g.prediction?.pick, modelHome: g.prediction?.modelProbHome, marketHome: g.prediction?.marketProbHome })),
     ledger: { graded: l.graded, brier: l.brier, marketBrier: l.marketBrier, record: `${l.wins}-${l.losses}`, units: l.units, avgClv: l.avgClv },
-    settings: s ? JSON.parse(s.data) : {},
+    settings: cleanSettings(b.settings) || (s ? JSON.parse(s.data) : {}),
   };
   const system = `You are GameEdge, a plain-text sports and betting-markets research assistant.
 Rules: Use only the DATA below and what the user tells you. Never invent scores, prices, injuries, odds or closing lines; if something is not in DATA, say you don't have it.
@@ -330,7 +357,7 @@ Keep answers short and plain. This is research, not a guarantee.
 DATA: ${JSON.stringify(ctx)}`;
   const r = await env.AI.run(AI_MODEL, { messages: [{ role: "system", content: system }, ...msgs], max_tokens: 700 });
   const answer = r.response || r.result?.response || "";
-  if (b.chatId && /^[A-Za-z0-9_-]{1,80}$/.test(b.chatId)) {
+  if (saveAllowed && b.chatId && /^[A-Za-z0-9_-]{1,80}$/.test(b.chatId)) {
     const saved = [...msgs, { role: "assistant", content: answer }];
     await env.DB.prepare("INSERT INTO chats (id, created_at, data) VALUES (?1, ?2, ?3) ON CONFLICT(id) DO UPDATE SET data=excluded.data")
       .bind(b.chatId, new Date().toISOString(), JSON.stringify({ messages: saved })).run();
@@ -368,7 +395,7 @@ export default {
       if (req.method === "GET" && (path === "/" || path === "/api/health")) {
         return cachedJSON(req, "/api/health", 30, async () => {
           const r = await env.DB.prepare("SELECT (SELECT updated_at FROM feed WHERE id='latest') AS feed_updated, (SELECT COUNT(*) FROM predictions) AS predictions, (SELECT value FROM meta WHERE key='last_refresh') AS last_refresh").first();
-          return { body: { ok: true, service: "gameedge-api", private: env.WRITE_TOKEN ? "on" : "off", chat: env.AI ? "on" : "off", ...r } };
+          return { body: { ok: true, service: "gameedge-api", private: env.WRITE_TOKEN ? "on" : "off", chat: env.AI ? "on" : "off", chatKeyNeeded: false, chatPerHour: CHAT_PER_HOUR, chatPerDay: CHAT_PER_DAY, ...r } };
         });
       }
       if (req.method === "GET" && path === "/api/feed") {
@@ -401,13 +428,21 @@ export default {
         return json(req, await refresh(env));
       }
 
+      if (req.method === "POST" && path === "/api/chat") {
+        const ok = authed(req, env) === "ok";
+        if (!ok) {
+          if (req.headers.get("Origin") !== ALLOWED_ORIGINS[0]) return json(req, { error: "Chat only works from the GameEdge site." }, 403);
+          const block = await chatAllowed(req, env);
+          if (block) return json(req, { error: block }, 429);
+        }
+        return json(req, await chat(env, await readBody(req), ok));
+      }
+
       // ----- private -----
       const a = authed(req, env);
       if (a === "off") return json(req, { error: "Private features are off until WRITE_TOKEN is set on the Worker." }, 503);
       if (a === "no") return json(req, { error: "Wrong access key" }, 401);
       const now = new Date().toISOString();
-
-      if (req.method === "POST" && path === "/api/chat") return json(req, await chat(env, await readBody(req)));
 
       if (req.method === "POST" && path === "/api/feed") {
         const b = await readBody(req); const updatedAt = b.updatedAt || now;

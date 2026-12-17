@@ -5,7 +5,7 @@
 - **Site:** `index.html` on GitHub Pages. Tabs for Feed, Scores, Picks, Ledger, Chat and Settings. It reads the backend address from `config.js`.
 - **Backend:** Cloudflare Worker `gameedge-api` with D1 (`feed`, `predictions`, `settings`, `chats`, `meta`) and Workers AI.
 - **Hourly job (cron :07):** pulls ESPN scoreboards and odds for yesterday, today and tomorrow, adds ESPN matchup projections and injuries for NFL, NBA and college games, makes locked predictions, tracks closing lines, grades finished games, saves the feed and a precomputed ledger summary.
-- **Chat:** Workers AI (Llama 4 Scout), grounded only on the saved feed, ledger and settings. Behind the `WRITE_TOKEN` access key.
+- **Chat:** Workers AI (Llama 4 Scout), grounded only on the saved feed, ledger and settings. Works without a key from the site, with per-visitor and daily caps; the optional `WRITE_TOKEN` lifts them.
 
 ## Known gaps
 
@@ -14,6 +14,8 @@
 - No prediction-market (Kalshi) prices yet.
 - ESPN's endpoints are public but unofficial and can change without notice.
 - D1 reads share the account's free daily cap with other workers.
+- Keyless chat: the Origin check only stops other websites, not scripts. Anyone who finds the API can use up the 60-chat daily cap and lock chat for the rest of that day. It can't cost money on the Workers Free plan.
+- Preferences and chat history live in one browser unless the optional access key is set.
 
 ## Prediction quality rules
 
