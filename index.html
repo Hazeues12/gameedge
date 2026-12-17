@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GameEdge</title>
+  <meta name="description" content="GameEdge online front door: sports, markets, predictions, evidence and calculations." />
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; background: #f7f7f5; color: #161616; }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 56px; }
+    h1 { font-size: 40px; margin: 0 0 8px; letter-spacing: 0; }
+    h2 { font-size: 20px; margin: 28px 0 8px; }
+    p, li { font-size: 16px; line-height: 1.55; }
+    .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 20px; margin-top: 20px; }
+    .button { display: inline-block; background: #111; color: #fff; text-decoration: none; padding: 13px 18px; border-radius: 6px; font-weight: 700; margin-top: 10px; }
+    .muted { color: #555; }
+    code { background: #eee; padding: 2px 5px; border-radius: 4px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>GameEdge</h1>
+    <p class="muted">Sports, markets, predictions, evidence and calculations.</p>
+
+    <section id="ready" class="card hidden">
+      <h2>Open the live app</h2>
+      <p>This GitHub page is the online front door. The live GameEdge app keeps the hourly feed, scoreboard, markets, prediction ledger, chats and settings.</p>
+      <a id="openApp" class="button" href="#" rel="noopener">Open GameEdge</a>
+    </section>
+
+    <section id="setup" class="card">
+      <h2>One setup step left</h2>
+      <p>Paste the live GameEdge link into <code>config.js</code>, commit the change, and this page becomes your online entrance.</p>
+      <ol>
+        <li>Open GameEdge and use the Share control on the app page to get its link.</li>
+        <li>In this repo, open <code>config.js</code>.</li>
+        <li>Paste the link between the quotes after <code>window.GAMEEDGE_APP_URL =</code>.</li>
+        <li>Commit to <code>main</code>. GitHub Pages redeploys automatically.</li>
+      </ol>
+      <p class="muted">Do not paste passwords, API keys or tokens into this repo.</p>
+    </section>
+
+    <section class="card">
+      <h2>What lives where</h2>
+      <ul>
+        <li><strong>GitHub:</strong> this online front door, docs, schemas and future source code.</li>
+        <li><strong>Live GameEdge app:</strong> hourly researched feed, scoreboard, markets, prediction ledger, chats and settings.</li>
+        <li><strong>Future full migration:</strong> source code in GitHub plus a backend such as Cloudflare for the live feed and ledger, because GitHub Pages is static hosting.</li>
+      </ul>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script>
+    (function () {
+      var url = (window.GAMEEDGE_APP_URL || "").trim();
+      if (url) {
+        document.getElementById("ready").classList.remove("hidden");
+        document.getElementById("setup").classList.add("hidden");
+        document.getElementById("openApp").href = url;
+      }
+    })();
+  </script>
+</body>
+</html>

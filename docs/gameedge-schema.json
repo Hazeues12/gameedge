@@ -1,0 +1,74 @@
+{
+  "feed": {
+    "collection": "feed",
+    "recordId": "latest",
+    "fields": [
+      "updatedAt",
+      "updatedLabel",
+      "summary",
+      "items",
+      "games",
+      "evidence",
+      "brainNotes",
+      "modelAudit",
+      "gaps",
+      "conflicts",
+      "sourceQuality"
+    ],
+    "itemFields": [
+      "category",
+      "title",
+      "detail",
+      "source"
+    ],
+    "gameFields": [
+      "league",
+      "away",
+      "home",
+      "startLabel",
+      "status",
+      "scoreLabel",
+      "oddsLabel",
+      "venue",
+      "coaches",
+      "records",
+      "teamAverages",
+      "playerAverages",
+      "injuries",
+      "restForm",
+      "weatherNote",
+      "markets",
+      "prediction"
+    ]
+  },
+  "predictions": {
+    "collection": "predictions",
+    "recordIdPattern": "YYYY-MM-DD-league-away-home",
+    "fields": [
+      "createdAt",
+      "event",
+      "pick",
+      "modelProb",
+      "marketProb",
+      "price",
+      "edge",
+      "evPer100",
+      "confidence",
+      "evidence",
+      "status",
+      "outcome",
+      "closingProb",
+      "brier",
+      "logLoss",
+      "clv"
+    ]
+  },
+  "settings": {
+    "collection": "settings",
+    "notes": "Bankroll, unit, risk tolerance, favorites, answer depth, source mode and do-nots."
+  },
+  "chats": {
+    "collection": "chats",
+    "notes": "Saved conversations."
+  }
+}
