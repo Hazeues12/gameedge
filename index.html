@@ -63,6 +63,7 @@
       <button data-tab="scores" type="button">Scores</button>
       <button data-tab="picks" type="button">Picks</button>
       <button data-tab="ledger" type="button">Ledger</button>
+      <button data-tab="research" type="button">Research</button>
       <button data-tab="chat" type="button">Chat</button>
       <button data-tab="settings" type="button">Settings</button>
     </nav>
@@ -90,6 +91,22 @@
       <div class="stats" id="ledgerStats"></div>
       <div class="card" style="margin-top:12px"><h2>Calibration</h2><p class="muted">How often the home team actually won, grouped by the model's home win chance.</p><table id="calTable"></table></div>
       <div class="card"><h2>Recently graded</h2><table id="recentTable"></table></div>
+    </section>
+
+    <section class="tab" id="tab-research" aria-labelledby="researchHeading">
+      <div class="card"><h2 id="researchHeading">Mason Research</h2>
+        <p>GameEdge forecasts and Mason Trader paper results answer different questions. Keep the samples separate: forecast accuracy does not measure profit, and paper results do not show what live trades would earn.</p>
+        <button class="btn" id="researchRefresh" type="button">Update research data</button>
+        <p class="muted" id="researchStatus" role="status" aria-live="polite">Open Research to load the two public records.</p>
+      </div>
+      <div class="card"><h2>GameEdge forecast ledger</h2><p id="researchEdgeMeta" class="muted"></p><div id="researchEdgeStats" class="stats"></div><p id="researchEdgeNote" class="muted"></p></div>
+      <div class="card"><h2>Mason Trader paper record</h2><p id="researchTraderMeta" class="muted"></p><div id="researchTraderStats" class="stats"></div><p id="researchTraderNote" class="muted"></p><p><a href="https://mason-ai-public.pages.dev/trader" target="_blank" rel="noopener noreferrer">Open the public paper record</a></p></div>
+      <div class="card"><h2>Before trusting a number</h2><ul class="plain">
+        <li>Look at the source time. A stale or missing feed is not a fresh result.</li>
+        <li>For probabilities, compare Brier scores only when the model and its baseline were scored on the same resolved events. Lower is better. A 70% forecast that does not happen scores 0.49.</li>
+        <li>Keep paper wins, losses and returns together. Do not infer an edge from a small sample.</li>
+      </ul><p><a href="https://mason-ai-public.pages.dev/field-notes" target="_blank" rel="noopener noreferrer">Mason AI Field Notes</a> · <a href="https://mason-ai-public.pages.dev/mason-gpt" target="_blank" rel="noopener noreferrer">Mason GPT workspace</a> (separate sign-in)</p>
+      <p class="muted">This screen reads public data only. It does not load private AI chats, account balances, credentials, or trading controls.</p></div>
     </section>
 
     <section class="tab" id="tab-chat">
@@ -158,9 +175,68 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
     }
 
+    // Read-only research comparison. Separate sources, freshness and failure states.
+    var researchBusy = false, researchLoaded = false;
+    var researchFeeds = [
+      { name: "GameEdge", url: API + "/api/ledger", prefix: "researchEdge", maxAge: 120 },
+      { name: "Mason Trader", url: "https://mason-trader-public.earland12.workers.dev/api/trader", prefix: "researchTrader", maxAge: 30 }
+    ];
+    function researchNumber(v, min, max) { return typeof v === "number" && Number.isFinite(v) && v >= min && v <= max; }
+    function researchCount(v) { return Number.isSafeInteger(v) && v >= 0 ? String(v) : "Not reported"; }
+    function researchScore(v) { return researchNumber(v, 0, 1) ? v.toFixed(3) : "Not available"; }
+    function readResearch(url) {
+      var abort = new AbortController(), timer = setTimeout(function () { abort.abort(); }, 8500);
+      return fetch(url, { method: "GET", credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer", headers: { Accept: "application/json" }, signal: abort.signal })
+        .then(function (r) { if (!r.ok) throw new Error("Unavailable"); return r.json(); })
+        .finally(function () { clearTimeout(timer); });
+    }
+    function researchCards(prefix, pairs) {
+      var box = $(prefix + "Stats"); clear(box);
+      pairs.forEach(function (pair) {
+        var cell = el("div", "stat", pair[0]); cell.appendChild(el("b", null, pair[1])); box.appendChild(cell);
+      });
+    }
+    function researchTimestamp(iso, maxAge) {
+      var now = Date.now(), time = typeof iso === "string" ? Date.parse(iso) : NaN;
+      if (!Number.isFinite(time) || time > now + 5 * 60000) return "Source timestamp unavailable";
+      return (now - time > maxAge * 60000 ? "Stale source · " : "") + "Source updated " + new Date(time).toLocaleString();
+    }
+    function loadResearch() {
+      if (researchBusy) return;
+      researchBusy = true; researchLoaded = true; $("researchRefresh").disabled = true;
+      $("researchStatus").textContent = "Checking both public records…";
+      return Promise.all(researchFeeds.map(function (src, i) {
+        var p = src.prefix;
+        return readResearch(src.url).then(function (d) {
+          if (i === 0) {
+            if (!d || !Number.isSafeInteger(d.graded) || d.graded < 0) throw new Error("Invalid Edge ledger");
+            $(p + "Meta").textContent = researchTimestamp(d.updatedAt, src.maxAge);
+            researchCards(p, [["Resolved forecasts", researchCount(d.graded)], ["Model Brier", d.graded ? researchScore(d.brier) : "Not available"], ["Market Brier", d.graded ? researchScore(d.marketBrier) : "Not available"]]);
+            $(p + "Note").textContent = d.graded ? "These are GameEdge ledger values. The public summary does not state the paired baseline count, so this screen does not rank them." : "No graded forecasts yet. Unavailable scores are not zero.";
+          } else {
+            if (!d || d.ok !== true || d.v !== 1 || d.paper !== true || !d.record || !Number.isSafeInteger(d.record.settled) || d.record.settled < 0) throw new Error("Unverified paper record");
+            var r = d.record;
+            $(p + "Meta").textContent = researchTimestamp(d.asOf && d.asOf.ledger, src.maxAge);
+            researchCards(p, [["Paper settlements", researchCount(r.settled)], ["Paper wins", researchCount(r.wins)], ["Paper losses", researchCount(r.losses)], ["Paper return on cost", r.settled > 0 && researchNumber(r.roiOnCost, -1, 10000) ? (r.roiOnCost * 100).toFixed(1) + "%" : "Not available"]]);
+            $(p + "Note").textContent = "Simulation only. Separate sample from the GameEdge ledger; no live account information shown.";
+          }
+          return true;
+        }).catch(function () {
+          $(p + "Meta").textContent = "Source unavailable. Try again later.";
+          $(p + "Note").textContent = "No figures shown rather than treating missing data as zero.";
+          researchCards(p, []); return false;
+        });
+      })).then(function (results) {
+        var count = results.filter(Boolean).length;
+        $("researchStatus").textContent = count === 2 ? "Both public sources responded. Check each source’s timestamp." : count === 1 ? "One source responded. The other is unavailable." : "Neither source responded.";
+      }).finally(function () { researchBusy = false; $("researchRefresh").disabled = false; });
+    }
+    $("researchRefresh").addEventListener("click", loadResearch);
+
     // tabs
     $("nav").addEventListener("click", function (e) {
       var t = e.target.getAttribute("data-tab"); if (!t) return;
+      if (t === "research" && !researchLoaded) loadResearch();
       [].forEach.call(document.querySelectorAll("nav button"), function (b) { b.classList.toggle("on", b === e.target); });
       [].forEach.call(document.querySelectorAll("section.tab"), function (s) { s.classList.toggle("on", s.id === "tab-" + t); });
     });
