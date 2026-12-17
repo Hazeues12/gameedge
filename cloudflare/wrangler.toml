@@ -1,0 +1,12 @@
+name = "gameedge-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gameedge"
+database_id = "23dc253d-265f-4779-a01b-9372a50aada1"
+
+# WRITE_TOKEN is a secret. Set it in the Cloudflare dashboard (Worker > Settings > Variables and Secrets)
+# or with: npx wrangler secret put WRITE_TOKEN. Never commit it.

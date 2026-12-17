@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS feed (id TEXT PRIMARY KEY, updated_at TEXT NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS predictions (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, event TEXT, pick TEXT, status TEXT, data TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS predictions_created ON predictions(created_at DESC);
+CREATE TABLE IF NOT EXISTS settings (id TEXT PRIMARY KEY, updated_at TEXT NOT NULL, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS chats (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, data TEXT NOT NULL);

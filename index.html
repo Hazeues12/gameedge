@@ -42,12 +42,19 @@
       <p class="muted">Do not paste passwords, API keys or tokens into this repo.</p>
     </section>
 
+    <section id="cloud" class="card hidden">
+      <h2>Latest from the GameEdge backend</h2>
+      <p id="cloudStatus" class="muted">Checking the Cloudflare backend...</p>
+      <p id="feedSummary"></p>
+      <ul id="predList"></ul>
+    </section>
+
     <section class="card">
       <h2>What lives where</h2>
       <ul>
         <li><strong>GitHub:</strong> this online front door, docs, schemas and future source code.</li>
         <li><strong>Live GameEdge app:</strong> hourly researched feed, scoreboard, markets, prediction ledger, chats and settings.</li>
-        <li><strong>Future full migration:</strong> source code in GitHub plus a backend such as Cloudflare for the live feed and ledger, because GitHub Pages is static hosting.</li>
+        <li><strong>Cloudflare backend:</strong> a Worker API with a D1 database for the feed and prediction ledger, so the saved data can live outside the app. Source is in <code>cloudflare/</code>.</li>
       </ul>
     </section>
   </main>
@@ -60,6 +67,33 @@
         document.getElementById("setup").classList.add("hidden");
         document.getElementById("openApp").href = url;
       }
+
+      var api = (window.GAMEEDGE_API_URL || "").trim().replace(/\/+$/, "");
+      if (!api) return;
+      var box = document.getElementById("cloud");
+      var status = document.getElementById("cloudStatus");
+      box.classList.remove("hidden");
+      function getJSON(path) {
+        return fetch(api + path).then(function (r) { return r.status === 404 ? null : r.json(); });
+      }
+      Promise.all([getJSON("/api/feed"), getJSON("/api/predictions?limit=10")]).then(function (res) {
+        var feed = res[0], preds = (res[1] && res[1].predictions) || [];
+        if (!feed && !preds.length) {
+          status.textContent = "Connected to Cloudflare. No feed or predictions saved there yet.";
+          return;
+        }
+        status.textContent = feed ? "Feed updated " + (feed.updatedLabel || feed.updatedAt) : "No feed saved yet.";
+        if (feed && feed.summary) document.getElementById("feedSummary").textContent = feed.summary;
+        var list = document.getElementById("predList");
+        preds.forEach(function (p) {
+          var li = document.createElement("li");
+          var prob = typeof p.modelProb === "number" ? " (" + Math.round(p.modelProb * 100) + "%)" : "";
+          li.textContent = (p.event || p.id) + ": " + (p.pick || "no pick") + prob + (p.status ? " - " + p.status : "");
+          list.appendChild(li);
+        });
+      }).catch(function () {
+        status.textContent = "Could not reach the Cloudflare backend right now.";
+      });
     })();
   </script>
 </body>
