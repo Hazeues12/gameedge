@@ -74,8 +74,10 @@ async function getJSON(url) {
 function parseOdds(comp) {
   const o = (comp.odds || [])[0];
   if (!o) return null;
-  const mlHome = num(o.homeTeamOdds?.moneyLine) ?? num(o.moneyline?.home?.close?.odds) ?? num(o.moneyline?.home?.open?.odds);
-  const mlAway = num(o.awayTeamOdds?.moneyLine) ?? num(o.moneyline?.away?.close?.odds) ?? num(o.moneyline?.away?.open?.odds);
+  // American odds are never between -100 and +100; ESPN sends 0 when there is no moneyline (big college spreads).
+  const ml = (...vs) => { for (const v of vs) { const n = num(v); if (n != null && Math.abs(n) >= 100) return n; } return null; };
+  const mlHome = ml(o.homeTeamOdds?.moneyLine, o.moneyline?.home?.close?.odds, o.moneyline?.home?.open?.odds);
+  const mlAway = ml(o.awayTeamOdds?.moneyLine, o.moneyline?.away?.close?.odds, o.moneyline?.away?.open?.odds);
   let spreadHome = num(o.pointSpread?.home?.close?.line) ?? null;
   if (spreadHome == null && o.spread != null) {
     // ESPN's plain "spread" is listed for the favorite in "details"; derive the home line from details.

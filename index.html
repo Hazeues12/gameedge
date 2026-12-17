@@ -157,7 +157,7 @@
       opts = opts || {};
       var headers = { "Content-Type": "application/json" };
       if (opts.auth && key()) headers.Authorization = "Bearer " + key();
-      return fetch(API + path, { method: opts.method || "GET", headers: headers, body: opts.body ? JSON.stringify(opts.body) : undefined })
+      return fetch(API + path, { method: opts.method || "GET", headers: headers, cache: "no-store", body: opts.body ? JSON.stringify(opts.body) : undefined })
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
     }
 
