@@ -49,7 +49,21 @@
     .msg.user { background: #111; color: #fff; align-self: flex-end; max-width: 85%; }
     .msg.assistant { background: #fff; border: 1px solid var(--line); align-self: flex-start; max-width: 95%; }
     ul.plain { padding-left: 18px; margin: 6px 0; }
+      /* Opt-in MasonAI embed colors. Standalone GameEdge remains unchanged. */
+    html[data-mason-sakura] {color-scheme:dark;--line:#805577;--ink:#fff1fa;--muted:#ecd0df;--good:#9ee6b2;--bad:#ffb2b9}
+    html[data-mason-sakura] body {background:#21132b}
+    html[data-mason-sakura] header {background:#342039;border-bottom:1px solid var(--line)}
+    html[data-mason-sakura] :is(.stamp,nav button) {color:#ecd0df}
+    html[data-mason-sakura] nav button.on {color:#ffbcdf;border-bottom-color:#ffbcdf}
+    html[data-mason-sakura] :is(.card,.stat,.msg.assistant) {background:#342039}
+    html[data-mason-sakura] :is(.btn,.msg.user) {background:#572e53;color:#fff1fa}
+    html[data-mason-sakura] :is(.btn.light,.chip,input,textarea,select) {background:#27182f;color:#fff1fa;border-color:var(--line)}
+    html[data-mason-sakura] .chip.on {background:#ed9ac4;color:#24132a}
+    html[data-mason-sakura] .tag:not(.live):not(.pick) {background:#51334f;color:#fff1fa}
+    html[data-mason-sakura] :is(th,td) {border-color:var(--line)}
+    html[data-mason-sakura] a {color:#ffbcdf}
   </style>
+  <script>if(new URLSearchParams(location.search).get("theme")==="mason-sakura")document.documentElement.setAttribute("data-mason-sakura","");</script>
 </head>
 <body>
   <header>
